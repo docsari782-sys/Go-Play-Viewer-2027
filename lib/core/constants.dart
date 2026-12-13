@@ -5,7 +5,7 @@ class AppConstants {
   // Supabase
   static const String supabaseUrl = 'https://daroapgjijodtxcwahfn.supabase.co';
   static const String supabaseAnonKey =
-      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhxbWh1dnNqbHlrcmR1c2ZrbWVnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI4MjI3OTEsImV4cCI6MjA5ODM5ODc5MX0.sfNEW7QG0idyVVRHlDtYjITDfIbsFQQm2u9a3ffoNoA';
+      'sb_publishable_QW0Jf9UovfauNh0xiGuAEg_EzUyo7OG';
 
   // Hive Box Names
   static const String channelsBox = 'channels_cache';
