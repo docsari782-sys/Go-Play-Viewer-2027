@@ -1,0 +1,57 @@
+name: Viewer Release Size Check
+
+on:
+  push:
+    branches:
+      - test/viewer-integration-2026-12-14
+    paths:
+      - ".github/workflows/viewer-release-size-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release-size-check:
+    name: Build release APK for size comparison (no publishing)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout test branch
+        uses: actions/checkout@v4
+        with:
+          ref: test/viewer-integration-2026-12-14
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.9"
+          channel: stable
+          cache: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Build universal release APK (test only)
+        run: flutter build apk --release --no-pub
+
+      - name: Report APK size
+        run: |
+          ls -lh build/app/outputs/flutter-apk/*.apk
+          stat -c '%n %s bytes' build/app/outputs/flutter-apk/*.apk
+
+      - name: Upload release-size test artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GoPlay-Viewer-Release-Size-Test
+          path: build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+# Triggered by a dedicated test-branch workflow-file update; no release publishing.
