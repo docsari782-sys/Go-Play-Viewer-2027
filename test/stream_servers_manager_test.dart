@@ -1,12 +1,43 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:goplay/models/channel.dart';
 import 'package:goplay/services/stream_decryptor.dart';
 
 void main() {
   test('fetchChannelStreams decrypts multiple stream servers for Tier-1 channel manifest', () async {
+    final categoryPayload = jsonEncode([
+      {
+        'name': 'Ekushey TV',
+        'links': 'pro/ekushey.txt',
+        'logo': 'https://fixture.example/ekushey.png',
+      },
+    ]);
+    final manifestPayload = jsonEncode([
+      {'name': 'Server 1: HD', 'link': 'https://stream.example/live.m3u8'},
+      {'name': 'Server 2: SD', 'link': 'https://stream2.example/live.m3u8'},
+    ]);
+
+    final requestedUrls = <String>[];
+    Future<({int statusCode, String body})> fixtureFetcher(
+      String url,
+      Map<String, String> headers,
+    ) async {
+      requestedUrls.add(url);
+      if (url.endsWith('channels/Qk4xNzY3MDIzMTU1NzMy.txt')) {
+        return (statusCode: 200, body: categoryPayload);
+      }
+      if (url.endsWith('pro/ekushey.txt')) {
+        return (statusCode: 200, body: manifestPayload);
+      }
+      return (statusCode: 404, body: '');
+    }
+
     final bangla = await StreamDecryptor.fetchCategoryChannels(
       endpoint: 'channels/Qk4xNzY3MDIzMTU1NzMy.txt',
       categoryId: 'bangla',
+      customBaseUrl: 'https://fixture.example',
+      httpFetcher: fixtureFetcher,
     );
     expect(bangla, isNotEmpty);
     final firstChannel = bangla.first;
@@ -16,10 +47,13 @@ void main() {
       channelId: firstChannel.id,
       channelName: firstChannel.name,
       category: firstChannel.category,
+      customBaseUrl: 'https://fixture.example',
+      httpFetcher: fixtureFetcher,
+      forceRefresh: true,
     );
 
-    expect(servers, isNotEmpty);
-    expect(servers.length, greaterThanOrEqualTo(1));
+    expect(requestedUrls, hasLength(2));
+    expect(servers, hasLength(2));
     for (int i = 0; i < servers.length; i++) {
       final s = servers[i];
       expect(s.id, 'playz_bangla_ekushey_tv_server_$i');
@@ -57,7 +91,6 @@ void main() {
       ),
     ];
 
-    // Filter used in player screen and top header
     final categoryChannels = channels
         .where((c) => c.category == 'Bangla' && !c.id.contains('_server_'))
         .toList();
