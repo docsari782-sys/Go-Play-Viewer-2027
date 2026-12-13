@@ -43,7 +43,8 @@ jobs:
 
       - name: Report APK size
         run: |
-          find build/app/outputs/flutter-apk -maxdepth 1 -type f -name "*.apk" -print -exec du -h {} \\\;
+          ls -lh build/app/outputs/flutter-apk/*.apk
+          stat -c '%n %s bytes' build/app/outputs/flutter-apk/*.apk
 
       - name: Upload release-size test artifact
         uses: actions/upload-artifact@v4
