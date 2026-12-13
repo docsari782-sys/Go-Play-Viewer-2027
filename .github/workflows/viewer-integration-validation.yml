@@ -34,6 +34,58 @@ jobs:
       - name: Resolve Flutter dependencies
         run: flutter pub get
 
+      - name: Verify Supabase public read access
+        run: |
+          python3 - <<'PY'
+          import json
+          import re
+          import urllib.error
+          import urllib.request
+
+          source = open("lib/core/constants.dart", encoding="utf-8").read()
+          url_match = re.search(r"supabaseUrl\s*=\s*'([^']+)'", source)
+          key_match = re.search(r"supabaseAnonKey\s*=\s*'([^']+)'", source)
+          if not url_match or not key_match:
+              raise SystemExit("Supabase client configuration constants were not found")
+
+          base_url = url_match.group(1).rstrip("/") + "/rest/v1/"
+          public_key = key_match.group(1)
+
+          def read(resource, require_rows=False):
+              request = urllib.request.Request(
+                  base_url + resource,
+                  headers={
+                      "apikey": public_key,
+                      "Authorization": "Bearer " + public_key,
+                      "Accept": "application/json",
+                  },
+              )
+              try:
+                  with urllib.request.urlopen(request, timeout=25) as response:
+                      rows = json.loads(response.read().decode("utf-8"))
+                      if not isinstance(rows, list):
+                          raise RuntimeError(resource + " returned a non-list response")
+                      if require_rows and not rows:
+                          raise RuntimeError(resource + " returned no rows")
+                      print("PASS Supabase read:", resource, "| rows:", len(rows))
+                      return rows
+              except urllib.error.HTTPError as error:
+                  detail = error.read().decode("utf-8", errors="replace")[:400]
+                  raise RuntimeError(
+                      "Supabase read failed for " + resource +
+                      " with HTTP " + str(error.code) + ": " + detail
+                  ) from error
+
+          read("categories?select=id&limit=1", require_rows=True)
+          channel_rows = read("channels?select=id,stream_servers(id)&limit=1", require_rows=True)
+          if not channel_rows[0].get("stream_servers"):
+              raise RuntimeError("Channel-to-stream_servers relationship returned no stream rows")
+          read("app_settings?select=id,channels_version,ui_config_version&id=eq.1", require_rows=True)
+          read("announcements?select=id&active=eq.true&limit=1")
+          read("hero_banners?select=id&active=eq.true&limit=1")
+          print("PASS Supabase public catalog smoke test")
+          PY
+
       - name: Analyze Dart code
         run: flutter analyze --no-pub --no-fatal-infos
 
