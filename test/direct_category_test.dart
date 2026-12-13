@@ -17,11 +17,14 @@ void main() {
       Map<String, String> headers,
     ) async {
       requestedUrls.add(url);
-      final category = testDirectCategoryEndpoints.entries
+      final matchingCategories = testDirectCategoryEndpoints.entries
           .where((entry) => url.endsWith(entry.value))
           .map((entry) => entry.key)
-          .firstOrNull;
-      if (category == null) return (statusCode: 404, body: '');
+          .toList();
+      if (matchingCategories.isEmpty) {
+        return (statusCode: 404, body: '');
+      }
+      final category = matchingCategories.first;
 
       return (
         statusCode: 200,
