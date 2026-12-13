@@ -1347,7 +1347,24 @@ class StreamDecryptor {
     final baseUrl = customBaseUrl ?? baseProUrl;
     final url = endpoint.startsWith('http')
         ? endpoint
-        : '${baseUrl.replaceAll(RegExp(r'/+
+        : baseUrl.replaceAll(RegExp(r'/+$'), '') +
+            '/' +
+            endpoint.replaceAll(RegExp(r'^/+'), '');
+
+    try {
+      final fetch = _resolveFetcher(
+        httpFetcher,
+        timeout: const Duration(seconds: 12),
+      );
+      final response = await fetch(url, const {
+        'User-Agent':
+            'Mozilla/5.0 (Linux; Android 10; Pixel 3 XL) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36',
+      });
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return const [];
+      }
+      final raw = response.body.trim();
+      if (raw.isEmpty) return const [];
 
       final decrypted = decryptAuto(raw);
       final dynamic decoded = json.decode(decrypted);
@@ -1378,13 +1395,20 @@ class StreamDecryptor {
         if (channelMap == null) continue;
         if (channelMap['visible'] == false) continue;
 
-        final rawName = channelMap['name'] as String? ?? 'Channel ${i + 1}';
+        final rawName =
+            channelMap['name'] as String? ?? 'Channel ' + (i + 1).toString();
         final logo = channelMap['logo'] as String?;
         final links = channelMap['links'] as String? ?? '';
         if (links.isEmpty) continue;
 
-        final safeSuffix = rawName.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_').replaceAll(RegExp(r'^_+|_+$'), '');
-        final safeId = 'playz_${categoryId}_${safeSuffix.isEmpty ? i : safeSuffix}';
+        final safeSuffix = rawName
+            .toLowerCase()
+            .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+            .replaceAll(RegExp(r'^_+|_+$'), '');
+        final safeId = 'playz_' +
+            categoryId +
+            '_' +
+            (safeSuffix.isEmpty ? i.toString() : safeSuffix);
 
         channels.add(Channel(
           id: safeId,
