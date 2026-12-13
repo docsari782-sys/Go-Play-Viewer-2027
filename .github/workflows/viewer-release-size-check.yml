@@ -43,7 +43,7 @@ jobs:
 
       - name: Report APK size
         run: |
-          find build/app/outputs/flutter-apk -maxdepth 1 -type f -name "*.apk" -print -exec du -h {} \;
+          find build/app/outputs/flutter-apk -maxdepth 1 -type f -name "*.apk" -print -exec du -h {} \\\;
 
       - name: Upload release-size test artifact
         uses: actions/upload-artifact@v4
@@ -52,3 +52,5 @@ jobs:
           path: build/app/outputs/flutter-apk/*.apk
           if-no-files-found: error
           retention-days: 7
+
+# Triggered by a dedicated test-branch workflow-file update; no release publishing.
