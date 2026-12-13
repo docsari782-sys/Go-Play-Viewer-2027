@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - test/viewer-integration-2026-12-14
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -35,6 +38,7 @@ jobs:
         run: flutter pub get
 
       - name: Commit resolved dependency lockfile on test branch
+        if: github.event_name == 'push'
         run: |
           if ! git diff --quiet -- pubspec.lock; then
             git config user.name "github-actions[bot]"
