@@ -22,6 +22,7 @@ Widget getChannelVideoPlayer({
   int activeServerIndex = 0,
   ValueChanged<int>? onServerSelected,
   ValueChanged<int>? onServerFailover,
+  ValueChanged<Channel>? onAllServersExhausted,
   bool isLocked = false,
   ValueChanged<bool>? onLockChanged,
   Future<Channel?> Function(Channel failedChannel)? onRefreshChannel,
@@ -40,6 +41,7 @@ Widget getChannelVideoPlayer({
     activeServerIndex: activeServerIndex,
     onServerSelected: onServerSelected,
     onServerFailover: onServerFailover,
+    onAllServersExhausted: onAllServersExhausted,
     isLocked: isLocked,
     onLockChanged: onLockChanged,
     onRefreshChannel: onRefreshChannel,
@@ -84,6 +86,8 @@ class ChannelVideoPlayerWeb extends StatefulWidget implements ChannelVideoPlayer
   @override
   final ValueChanged<int>? onServerFailover;
   @override
+  final ValueChanged<Channel>? onAllServersExhausted;
+  @override
   final bool isLocked;
   @override
   final ValueChanged<bool>? onLockChanged;
@@ -107,6 +111,7 @@ class ChannelVideoPlayerWeb extends StatefulWidget implements ChannelVideoPlayer
     this.activeServerIndex = 0,
     this.onServerSelected,
     this.onServerFailover,
+    this.onAllServersExhausted,
     this.isLocked = false,
     this.onLockChanged,
     this.onRefreshChannel,
