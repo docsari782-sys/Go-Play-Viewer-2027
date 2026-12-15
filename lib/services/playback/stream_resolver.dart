@@ -3,7 +3,7 @@ import 'package:dio/dio.dart';
 import '../../models/channel.dart';
 import '../../models/event.dart';
 import '../iptv/iptv_source_engine.dart';
-import '../stream_decryptor.dart';
+import '../stream_decryptor.dart' as stream_decryptor;
 
 /// Seam isolating external encrypted stream decryption and IPTV portal resolution.
 abstract class StreamResolver {
@@ -33,12 +33,12 @@ class DefaultStreamResolver implements StreamResolver {
   List<Channel>? getCachedChannelStreams(Channel channel) {
     final url = channel.streamUrl.trim();
     if (url.isEmpty) return null;
-    return StreamDecryptor.getCachedStreams(url, channel.id);
+    return stream_decryptor.StreamDecryptor.getCachedStreams(url, channel.id);
   }
 
   @override
   Future<List<Channel>> resolveEncryptedChannel(Channel channel) {
-    return StreamDecryptor.fetchChannelStreams(
+    return stream_decryptor.StreamDecryptor.fetchChannelStreams(
       linksPath: channel.streamUrl,
       channelId: channel.id,
       channelName: channel.name,
@@ -49,7 +49,7 @@ class DefaultStreamResolver implements StreamResolver {
 
   List<Channel>? _resolveInlineStreams(SportEvent event) {
     if (event.inlineStreams.isEmpty) return null;
-    return StreamDecryptor.channelsFromRawStreams(
+    return stream_decryptor.StreamDecryptor.channelsFromRawStreams(
       event.inlineStreams,
       eventId: event.id,
       logo: event.banner,
@@ -66,7 +66,7 @@ class DefaultStreamResolver implements StreamResolver {
         linksPath.startsWith('inline://')) {
       return null;
     }
-    return StreamDecryptor.getCachedStreams(linksPath, event.id);
+    return stream_decryptor.StreamDecryptor.getCachedStreams(linksPath, event.id);
   }
 
   Future<List<Channel>> _resolveRapidApiFootballEvent(SportEvent event) async {
@@ -79,7 +79,7 @@ class DefaultStreamResolver implements StreamResolver {
         linksPath.startsWith('inline://')) {
       return const <Channel>[];
     }
-    return StreamDecryptor.fetchAndDecryptStreams(
+    return stream_decryptor.StreamDecryptor.fetchAndDecryptStreams(
       linksPath: linksPath,
       eventId: event.id,
       eventTitle: '${event.homeTeam.name} vs ${event.awayTeam.name}',
@@ -129,7 +129,7 @@ class DefaultStreamResolver implements StreamResolver {
       });
     }
 
-    return StreamDecryptor.channelsFromRawStreams(
+    return stream_decryptor.StreamDecryptor.channelsFromRawStreams(
       normalized,
       eventId: 'live_${event.id}',
       logo: event.banner,
@@ -154,7 +154,7 @@ class DefaultStreamResolver implements StreamResolver {
         linksPath.startsWith('inline://')) {
       return const <Channel>[];
     }
-    return StreamDecryptor.fetchAndDecryptStreams(
+    return stream_decryptor.StreamDecryptor.fetchAndDecryptStreams(
       linksPath: linksPath,
       eventId: event.id,
       eventTitle: '${event.homeTeam.name} vs ${event.awayTeam.name}',
