@@ -69,6 +69,7 @@ abstract class ChannelVideoPlayer extends StatefulWidget {
     int activeServerIndex = 0,
     ValueChanged<int>? onServerSelected,
     ValueChanged<int>? onServerFailover,
+    ValueChanged<Channel>? onAllServersExhausted,
     bool isLocked = false,
     ValueChanged<bool>? onLockChanged,
     Future<Channel?> Function(Channel failedChannel)? onRefreshChannel,
