@@ -1,3 +1,5 @@
+import 'package:dio/dio.dart';
+
 import '../../models/channel.dart';
 import '../../models/event.dart';
 import '../iptv/iptv_source_engine.dart';
@@ -67,11 +69,83 @@ class DefaultStreamResolver implements StreamResolver {
     return StreamDecryptor.getCachedStreams(linksPath, event.id);
   }
 
+  Future<List<Channel>> _resolveRapidApiFootballEvent(SportEvent event) async {
+    final matchId = event.links!.substring('rapidapi://football/'.length).trim();
+    if (matchId.isEmpty || !RegExp(r'^[a-zA-Z0-9_-]{1,100} = _resolveInlineStreams(event);
+    if (inline != null) return inline;
+    final linksPath = event.links;
+    if (linksPath == null ||
+        linksPath.isEmpty ||
+        linksPath.startsWith('inline://')) {
+      return const <Channel>[];
+    }
+    return StreamDecryptor.fetchAndDecryptStreams(
+      linksPath: linksPath,
+      eventId: event.id,
+      eventTitle: '${event.homeTeam.name} vs ${event.awayTeam.name}',
+      logo: event.banner,
+      forceRefresh: forceRefresh,
+    );
+  }
+
+  @override
+  Future<Channel> resolveIptvChannel(Channel channel) async {
+    final engine = _iptvSourceEngine ?? IptvSourceEngine();
+    return engine.resolveChannelForPlayback(channel);
+  }
+}
+).hasMatch(matchId)) {
+      return const <Channel>[];
+    }
+
+    final response = await Dio().get<Map<String, dynamic>>(
+      'https://goplay-backend-2027.vercel.app/api/football/stream/${Uri.encodeComponent(matchId)}',
+      options: Options(
+        responseType: ResponseType.json,
+        receiveTimeout: const Duration(seconds: 15),
+        sendTimeout: const Duration(seconds: 10),
+      ),
+    );
+    final data = response.data;
+    if (data == null || data['ok'] != true) return const <Channel>[];
+
+    final rawStreams = data['streams'] is List
+        ? List<dynamic>.from(data['streams'] as List)
+        : <dynamic>[
+            if (data['streamUrl'] is String) {'url': data['streamUrl']},
+          ];
+
+    final normalized = <Map<String, dynamic>>[];
+    for (final item in rawStreams) {
+      if (item is! Map) continue;
+      final rawUrl = (item['url'] as String? ?? item['stream_url'] as String? ?? '').trim();
+      if (rawUrl.isEmpty) continue;
+      final parsed = Uri.tryParse(rawUrl);
+      final actualUrl = parsed?.queryParameters['url'] ?? rawUrl;
+      if (!actualUrl.startsWith('https://') && !actualUrl.startsWith('http://')) continue;
+      normalized.add({
+        'stream_url': actualUrl,
+        'name': 'Football Stream ${normalized.length + 1}',
+      });
+    }
+
+    return StreamDecryptor.channelsFromRawStreams(
+      normalized,
+      eventId: 'live_${event.id}',
+      logo: event.banner,
+    );
+  }
+
   @override
   Future<List<Channel>> resolveSportEvent(
     SportEvent event, {
     bool forceRefresh = false,
   }) async {
+    final eventLinks = event.links;
+    if (eventLinks != null && eventLinks.startsWith('rapidapi://football/')) {
+      return _resolveRapidApiFootballEvent(event);
+    }
+
     final inline = _resolveInlineStreams(event);
     if (inline != null) return inline;
     final linksPath = event.links;
