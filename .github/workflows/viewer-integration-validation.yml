@@ -3,7 +3,7 @@ name: Viewer Integration Validation
 on:
   push:
     branches:
-      - test/viewer-integration-2026-12-14
+      - feature/channel-targeted-recovery
   pull_request:
     branches:
       - main
