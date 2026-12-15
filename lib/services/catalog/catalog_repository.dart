@@ -453,9 +453,16 @@ class CatalogRepository {
       mergedById.putIfAbsent(event.id, () => event);
     }
     final mergedEvents = mergedById.values.toList(growable: false);
-    if (mergedEvents.isEmpty) return false;
-
     final existing = _store.getLocalEvents();
+
+    // A successful, clean empty response from the primary feed is authoritative.
+    // If the additive RapidAPI source also has no events, clear stale cached events.
+    // If the primary feed failed, preserve the cache instead.
+    if (mergedEvents.isEmpty) {
+      if (!res.succeeded || existing.isEmpty) return false;
+      await _store.saveLocalEvents(const <SportEvent>[]);
+      return true;
+    }
     if (!force && !_eventsChanged(existing, mergedEvents)) {
       return false;
     }
