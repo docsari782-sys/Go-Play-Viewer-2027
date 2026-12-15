@@ -5,7 +5,7 @@ import 'package:encrypt/encrypt.dart' as enc;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:goplay/models/drm_config.dart';
 import 'package:goplay/models/event.dart';
-import 'package:goplay/services/playback/stream_resolver.dart' hide StreamDecryptor;
+import 'package:goplay/services/playback/stream_resolver.dart';
 import 'package:goplay/services/stream_decryptor.dart';
 
 void main() {
