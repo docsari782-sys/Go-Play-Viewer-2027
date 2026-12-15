@@ -20,6 +20,7 @@ import '../../widgets/player/channel_video_player.dart';
 import '../../widgets/tv_focus_wrapper.dart';
 import '../../widgets/main_bottom_nav_bar.dart';
 import '../../services/analytics_service.dart';
+import '../../services/playback/viewer_recovery_signal.dart';
 import '../../services/playback/playback_session.dart';
 import '../../services/tv_service.dart';
 
@@ -107,6 +108,7 @@ typedef PlayerVideoSurfaceBuilder = Widget Function({
   required int activeServerIndex,
   ValueChanged<int>? onServerSelected,
   ValueChanged<int>? onServerFailover,
+  ValueChanged<Channel>? onAllServersExhausted,
   required bool isLocked,
   ValueChanged<bool>? onLockChanged,
   Future<Channel?> Function(Channel failedChannel)? onRefreshChannel,
@@ -913,6 +915,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                 effectiveServers,
                 isAutoFailover: true,
               ),
+              onAllServersExhausted: widget.isIptvSession
+                  ? null
+                  : (failed) => unawaited(
+                        ViewerRecoverySignal().reportAllSourcesFailed(failed),
+                      ),
               isFullscreen: isFullView,
               onTap: _onPlayerTap,
               onFullscreenToggle: widget.forceFullscreen ? null : _toggleFullscreen,
@@ -1160,6 +1167,7 @@ class _PlayerViewportSlot extends StatelessWidget {
   final int activeServerIndex;
   final ValueChanged<int>? onServerSelected;
   final ValueChanged<int>? onServerFailover;
+  final ValueChanged<Channel>? onAllServersExhausted;
   final bool isFullscreen;
   final VoidCallback onTap;
   final VoidCallback? onFullscreenToggle;
@@ -1185,6 +1193,7 @@ class _PlayerViewportSlot extends StatelessWidget {
     this.activeServerIndex = 0,
     this.onServerSelected,
     this.onServerFailover,
+    this.onAllServersExhausted,
     required this.isFullscreen,
     required this.onTap,
     this.onFullscreenToggle,
@@ -1237,6 +1246,7 @@ class _PlayerViewportSlot extends StatelessWidget {
                     activeServerIndex: activeServerIndex,
                     onServerSelected: onServerSelected,
                     onServerFailover: onServerFailover,
+                    onAllServersExhausted: onAllServersExhausted,
                     isLocked: isLocked,
                     onLockChanged: onLockChanged,
                     onRefreshChannel: onRefreshChannel,
