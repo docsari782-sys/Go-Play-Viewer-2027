@@ -23,6 +23,7 @@ abstract class ChannelVideoPlayer extends StatefulWidget {
   final int activeServerIndex;
   final ValueChanged<int>? onServerSelected;
   final ValueChanged<int>? onServerFailover;
+  final ValueChanged<Channel>? onAllServersExhausted;
 
   final bool isLocked;
   final ValueChanged<bool>? onLockChanged;
@@ -45,6 +46,7 @@ abstract class ChannelVideoPlayer extends StatefulWidget {
     this.activeServerIndex = 0,
     this.onServerSelected,
     this.onServerFailover,
+    this.onAllServersExhausted,
     this.isLocked = false,
     this.onLockChanged,
     this.onRefreshChannel,
@@ -88,6 +90,7 @@ abstract class ChannelVideoPlayer extends StatefulWidget {
       activeServerIndex: activeServerIndex,
       onServerSelected: onServerSelected,
       onServerFailover: onServerFailover,
+      onAllServersExhausted: onAllServersExhausted,
       isLocked: isLocked,
       onLockChanged: onLockChanged,
       onRefreshChannel: onRefreshChannel,
