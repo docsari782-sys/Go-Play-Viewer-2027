@@ -21,8 +21,8 @@ abstract class StreamResolver {
   Future<Channel> resolveIptvChannel(Channel channel);
 }
 
-/// Default production adapter backed by [StreamDecryptor] and an injected
-/// [IptvSourceEngine].
+/// Default production adapter backed by StreamDecryptor and an injected
+/// IptvSourceEngine.
 class DefaultStreamResolver implements StreamResolver {
   const DefaultStreamResolver({IptvSourceEngine? iptvSourceEngine})
       : _iptvSourceEngine = iptvSourceEngine;
@@ -63,38 +63,29 @@ class DefaultStreamResolver implements StreamResolver {
     final linksPath = event.links;
     if (linksPath == null ||
         linksPath.isEmpty ||
-        linksPath.startsWith('inline://')) {
+        linksPath.startsWith('inline://') ||
+        linksPath.startsWith('rapidapi://football/')) {
       return null;
     }
-    return stream_decryptor.StreamDecryptor.getCachedStreams(linksPath, event.id);
-  }
-
-  Future<List<Channel>> _resolveRapidApiFootballEvent(SportEvent event) async {
-    final matchId = event.links!.substring('rapidapi://football/'.length).trim();
-    if (matchId.isEmpty || !RegExp(r'^[a-zA-Z0-9_-]{1,100} = _resolveInlineStreams(event);
-    if (inline != null) return inline;
-    final linksPath = event.links;
-    if (linksPath == null ||
-        linksPath.isEmpty ||
-        linksPath.startsWith('inline://')) {
-      return const <Channel>[];
-    }
-    return stream_decryptor.StreamDecryptor.fetchAndDecryptStreams(
-      linksPath: linksPath,
-      eventId: event.id,
-      eventTitle: '${event.homeTeam.name} vs ${event.awayTeam.name}',
-      logo: event.banner,
-      forceRefresh: forceRefresh,
+    return stream_decryptor.StreamDecryptor.getCachedStreams(
+      linksPath,
+      event.id,
     );
   }
 
-  @override
-  Future<Channel> resolveIptvChannel(Channel channel) async {
-    final engine = _iptvSourceEngine ?? IptvSourceEngine();
-    return engine.resolveChannelForPlayback(channel);
-  }
-}
-).hasMatch(matchId)) {
+  Future<List<Channel>> _resolveRapidApiFootballEvent(
+    SportEvent event, {
+    required bool forceRefresh,
+  }) async {
+    final linksPath = event.links;
+    const prefix = 'rapidapi://football/';
+    if (linksPath == null || !linksPath.startsWith(prefix)) {
+      return const <Channel>[];
+    }
+
+    final matchId = linksPath.substring(prefix.length).trim();
+    if (matchId.isEmpty ||
+        !RegExp(r'^[a-zA-Z0-9_-]{1,100}$').hasMatch(matchId)) {
       return const <Channel>[];
     }
 
@@ -107,7 +98,9 @@ class DefaultStreamResolver implements StreamResolver {
       ),
     );
     final data = response.data;
-    if (data == null || data['ok'] != true) return const <Channel>[];
+    if (data == null || data['ok'] != true) {
+      return const <Channel>[];
+    }
 
     final rawStreams = data['streams'] is List
         ? List<dynamic>.from(data['streams'] as List)
@@ -118,17 +111,28 @@ class DefaultStreamResolver implements StreamResolver {
     final normalized = <Map<String, dynamic>>[];
     for (final item in rawStreams) {
       if (item is! Map) continue;
-      final rawUrl = (item['url'] as String? ?? item['stream_url'] as String? ?? '').trim();
+      final rawUrl = (item['url'] as String? ??
+              item['stream_url'] as String? ??
+              '')
+          .trim();
       if (rawUrl.isEmpty) continue;
+
       final parsed = Uri.tryParse(rawUrl);
       final actualUrl = parsed?.queryParameters['url'] ?? rawUrl;
-      if (!actualUrl.startsWith('https://') && !actualUrl.startsWith('http://')) continue;
+      final actualUri = Uri.tryParse(actualUrl);
+      if (actualUri == null ||
+          (actualUri.scheme != 'https' && actualUri.scheme != 'http') ||
+          actualUri.host.isEmpty) {
+        continue;
+      }
+
       normalized.add({
-        'stream_url': actualUrl,
+        'stream_url': actualUri.toString(),
         'name': 'Football Stream ${normalized.length + 1}',
       });
     }
 
+    if (normalized.isEmpty) return const <Channel>[];
     return stream_decryptor.StreamDecryptor.channelsFromRawStreams(
       normalized,
       eventId: 'live_${event.id}',
@@ -142,18 +146,24 @@ class DefaultStreamResolver implements StreamResolver {
     bool forceRefresh = false,
   }) async {
     final eventLinks = event.links;
-    if (eventLinks != null && eventLinks.startsWith('rapidapi://football/')) {
-      return _resolveRapidApiFootballEvent(event);
+    if (eventLinks != null &&
+        eventLinks.startsWith('rapidapi://football/')) {
+      return _resolveRapidApiFootballEvent(
+        event,
+        forceRefresh: forceRefresh,
+      );
     }
 
     final inline = _resolveInlineStreams(event);
     if (inline != null) return inline;
+
     final linksPath = event.links;
     if (linksPath == null ||
         linksPath.isEmpty ||
         linksPath.startsWith('inline://')) {
       return const <Channel>[];
     }
+
     return stream_decryptor.StreamDecryptor.fetchAndDecryptStreams(
       linksPath: linksPath,
       eventId: event.id,
