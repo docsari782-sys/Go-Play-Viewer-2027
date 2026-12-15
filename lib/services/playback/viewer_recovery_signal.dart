@@ -13,6 +13,8 @@ class ViewerRecoverySignal {
     defaultValue: '',
   );
 
+  static bool get isEnabled => _baseUrl.trim().isNotEmpty;
+
   Future<void> reportAllSourcesFailed(Channel failedChannel) async {
     final baseUrl = _baseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
     if (baseUrl.isEmpty) return;
