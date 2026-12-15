@@ -106,6 +106,23 @@ jobs:
       - name: Run Flutter tests
         run: flutter test --no-pub --reporter expanded
 
+      - name: Install pinned Android NDK with retry
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          for attempt in 1 2 3; do
+            rm -rf "$SDK_ROOT/ndk/28.2.13676358"
+            if "$SDKMANAGER" --install "ndk;28.2.13676358"; then
+              test -d "$SDK_ROOT/ndk/28.2.13676358" && exit 0
+            fi
+            echo "NDK install attempt $attempt failed; retrying..."
+            sleep 10
+          done
+          exit 1
+
       - name: Build debug APK (test only; no release publishing)
         run: flutter build apk --debug --no-pub --dart-define=GOPLAY_RECOVERY_API_BASE_URL=${{ vars.GOPLAY_RECOVERY_API_BASE_URL }}
 
