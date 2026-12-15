@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
+
 import 'package:flutter/foundation.dart' show debugPrint, mapEquals;
 
 import '../../models/announcement.dart';
@@ -438,15 +440,52 @@ class CatalogRepository {
       forceRefresh: force,
     );
 
-    if (!res.succeeded) return false;
+    // RapidAPI football is an additive event source. If it is unavailable,
+    // the existing live-events feed continues to work unchanged.
+    final rapidApiEvents = await _fetchRapidApiFootballEvents();
+    final mergedById = <String, SportEvent>{};
+    if (res.succeeded) {
+      for (final event in res.events) {
+        mergedById[event.id] = event;
+      }
+    }
+    for (final event in rapidApiEvents) {
+      mergedById.putIfAbsent(event.id, () => event);
+    }
+    final mergedEvents = mergedById.values.toList(growable: false);
+    if (mergedEvents.isEmpty) return false;
 
     final existing = _store.getLocalEvents();
-    if (!force && !_eventsChanged(existing, res.events)) {
+    if (!force && !_eventsChanged(existing, mergedEvents)) {
       return false;
     }
 
-    await _store.saveLocalEvents(res.events);
+    await _store.saveLocalEvents(mergedEvents);
     return true;
+  }
+
+  Future<List<SportEvent>> _fetchRapidApiFootballEvents() async {
+    try {
+      final response = await Dio().get<Map<String, dynamic>>(
+        'https://goplay-backend-2027.vercel.app/api/football/matches',
+        options: Options(
+          responseType: ResponseType.json,
+          receiveTimeout: const Duration(seconds: 15),
+          sendTimeout: const Duration(seconds: 10),
+        ),
+      );
+      final payload = response.data;
+      if (payload == null || payload['ok'] != true || payload['events'] is! List) {
+        return const <SportEvent>[];
+      }
+      return (payload['events'] as List)
+          .whereType<Map>()
+          .map((row) => SportEvent.fromJson(Map<String, dynamic>.from(row)))
+          .toList(growable: false);
+    } catch (e) {
+      debugPrint('CatalogRepository: RapidAPI football feed unavailable: $e');
+      return const <SportEvent>[];
+    }
   }
 
   /// Refreshes live events directly from the configured public sports endpoint
