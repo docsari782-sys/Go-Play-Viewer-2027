@@ -214,6 +214,7 @@ class PlaybackEngine extends ChangeNotifier {
   // ─── Engine -> Host callbacks ────────────────────────────────────
   VoidCallback? onRetryRequested;
   ValueChanged<int>? onServerFailover;
+  ValueChanged<Channel>? onAllServersExhausted;
 
   /// Returns `true` if the host actually switched to an adjacent channel,
   /// or `false` when no adjacent channel exists (triggering terminal failure).
@@ -497,6 +498,10 @@ class PlaybackEngine extends ChangeNotifier {
         return;
       }
     }
+
+    // All remaining Stream Servers exhausted: notify the host once for targeted recovery.
+    final failedChannel = _currentChannel;
+    if (failedChannel != null) onAllServersExhausted?.call(failedChannel);
 
     // All remaining Stream Servers exhausted — try adjacent Channel once.
     if (onNextChannelRequested?.call() == true) {
