@@ -35,6 +35,7 @@ Widget getChannelVideoPlayer({
   int activeServerIndex = 0,
   ValueChanged<int>? onServerSelected,
   ValueChanged<int>? onServerFailover,
+  ValueChanged<Channel>? onAllServersExhausted,
   bool isLocked = false,
   ValueChanged<bool>? onLockChanged,
   Future<Channel?> Function(Channel failedChannel)? onRefreshChannel,
@@ -56,6 +57,7 @@ Widget getChannelVideoPlayer({
     activeServerIndex: activeServerIndex,
     onServerSelected: onServerSelected,
     onServerFailover: onServerFailover,
+    onAllServersExhausted: onAllServersExhausted,
     isLocked: isLocked,
     onLockChanged: onLockChanged,
     onRefreshChannel: onRefreshChannel,
@@ -94,6 +96,8 @@ class ChannelVideoPlayerNative extends StatefulWidget implements ChannelVideoPla
   @override
   final ValueChanged<int>? onServerFailover;
   @override
+  final ValueChanged<Channel>? onAllServersExhausted;
+  @override
   final bool isLocked;
   @override
   final ValueChanged<bool>? onLockChanged;
@@ -117,6 +121,7 @@ class ChannelVideoPlayerNative extends StatefulWidget implements ChannelVideoPla
     this.activeServerIndex = 0,
     this.onServerSelected,
     this.onServerFailover,
+    this.onAllServersExhausted,
     this.isLocked = false,
     this.onLockChanged,
     this.onRefreshChannel,
@@ -1708,6 +1713,9 @@ class _ChannelVideoPlayerNativeState extends State<ChannelVideoPlayerNative> {
     _engine.setQualityLabel(_currentQuality);
 
     _engine.onRetryRequested = _retryPlaybackInternal;
+    _engine.onAllServersExhausted = (failed) {
+      widget.onAllServersExhausted?.call(failed);
+    };
     _engine.onServerFailover = (nextIdx) {
       if (widget.onServerFailover != null) {
         widget.onServerFailover!(nextIdx);

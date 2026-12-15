@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
-import 'package:flutter/foundation.dart' show compute, visibleForTesting;
+import 'package:flutter/foundation.dart' show compute, debugPrint, visibleForTesting;
 import 'package:dio/dio.dart';
 import 'package:encrypt/encrypt.dart' as enc;
 import '../models/channel.dart';
@@ -1213,6 +1213,7 @@ class StreamDecryptor {
         if (!forceRefresh &&
             raw == _lastRawEventsData &&
             _lastEventsSucceeded) {
+          debugPrint('EVENT_SOURCE: cache-hit url=$baseUrl count=${_cachedLiveEvents.length} ids=${_cachedLiveEvents.map((e) => e.id).join(',')}');
           return (
             events: List<SportEvent>.from(_cachedLiveEvents),
             changed: false,
@@ -1227,6 +1228,8 @@ class StreamDecryptor {
           _lastRawEventsData = raw;
           _lastEventsSucceeded = true;
           _cachedLiveEvents = parsed.events;
+          debugPrint('EVENT_SOURCE: network-success url=$baseUrl count=${parsed.events.length} ids=${parsed.events.map((e) => e.id).join(',')}');
+          _cachedLiveEvents = parsed.events;
           return (
             events: List<SportEvent>.from(parsed.events),
             changed: payloadChanged,
@@ -1238,6 +1241,7 @@ class StreamDecryptor {
       }
     }
 
+    debugPrint('EVENT_SOURCE: all-network-candidates-failed cachedCount=${_cachedLiveEvents.length}');
     return (
       events: List<SportEvent>.from(_cachedLiveEvents),
       changed: false,

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/navigation_coordinator.dart';
 import '../../core/theme.dart';
 import '../../core/typography.dart';
@@ -20,7 +21,9 @@ import '../../widgets/player/channel_video_player.dart';
 import '../../widgets/tv_focus_wrapper.dart';
 import '../../widgets/main_bottom_nav_bar.dart';
 import '../../services/analytics_service.dart';
+import '../../services/playback/viewer_recovery_signal.dart';
 import '../../services/playback/playback_session.dart';
+import '../../services/supabase_service.dart';
 import '../../services/tv_service.dart';
 
 // ─── Pre-cached top-level constants — zero per-frame allocations ─
@@ -107,6 +110,7 @@ typedef PlayerVideoSurfaceBuilder = Widget Function({
   required int activeServerIndex,
   ValueChanged<int>? onServerSelected,
   ValueChanged<int>? onServerFailover,
+  ValueChanged<Channel>? onAllServersExhausted,
   required bool isLocked,
   ValueChanged<bool>? onLockChanged,
   Future<Channel?> Function(Channel failedChannel)? onRefreshChannel,
@@ -414,6 +418,61 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   }
 
   DateTime? _lastSourceRefreshAt;
+  DateTime? _lastGoPlayRecoveryAt;
+
+  Future<void> _reportAndRefreshGoPlayChannel(Channel failedChannel) async {
+    if (!ViewerRecoverySignal.isEnabled) return;
+    final now = DateTime.now();
+    if (_lastGoPlayRecoveryAt != null &&
+        now.difference(_lastGoPlayRecoveryAt!) < const Duration(seconds: 15)) {
+      return;
+    }
+    _lastGoPlayRecoveryAt = now;
+
+    try {
+      await ViewerRecoverySignal().reportAllSourcesFailed(failedChannel);
+      final marker = failedChannel.id.lastIndexOf('_srv_');
+      final parentChannelId = marker > 0
+          ? failedChannel.id.substring(0, marker)
+          : failedChannel.id;
+      final previousUrls = <String>{
+        failedChannel.streamUrl,
+        ..._session.servers.map((server) => server.streamUrl),
+      };
+
+      // The backend worker runs after the signal response. Re-read only this
+      // channel and restart playback on the first newly-added backup if one
+      // appears; the existing primary and server order in the database remain
+      // untouched.
+      for (var attempt = 0; attempt < 3; attempt++) {
+        await Future.delayed(const Duration(seconds: 3));
+        if (!mounted) return;
+        final freshChannel = await SupabaseService(
+          Supabase.instance.client,
+        ).getChannel(parentChannelId);
+        if (freshChannel == null) continue;
+
+        final refreshedServers =
+            PlaybackSessionCoordinator.expandPlayableServers(freshChannel);
+        final newServerIndex = refreshedServers.indexWhere(
+          (server) => !previousUrls.contains(server.streamUrl),
+        );
+        if (newServerIndex < 0) continue;
+
+        setState(() {
+          _session = _session.copyWith(
+            servers: refreshedServers,
+            activeServerIndex: newServerIndex,
+            isResolving: false,
+            resolutionFailed: false,
+          );
+        });
+        return;
+      }
+    } catch (error) {
+      debugPrint('GoPlay targeted recovery refresh failed: $error');
+    }
+  }
 
   Future<Channel?> _refreshFailedIptvChannel(Channel failedChannel) async {
     if (!widget.isIptvSession) return null;
@@ -913,6 +972,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                 effectiveServers,
                 isAutoFailover: true,
               ),
+              onAllServersExhausted: widget.isIptvSession
+                  ? null
+                  : (failed) => unawaited(
+                        _reportAndRefreshGoPlayChannel(failed),
+                      ),
               isFullscreen: isFullView,
               onTap: _onPlayerTap,
               onFullscreenToggle: widget.forceFullscreen ? null : _toggleFullscreen,
@@ -1160,6 +1224,7 @@ class _PlayerViewportSlot extends StatelessWidget {
   final int activeServerIndex;
   final ValueChanged<int>? onServerSelected;
   final ValueChanged<int>? onServerFailover;
+  final ValueChanged<Channel>? onAllServersExhausted;
   final bool isFullscreen;
   final VoidCallback onTap;
   final VoidCallback? onFullscreenToggle;
@@ -1185,6 +1250,7 @@ class _PlayerViewportSlot extends StatelessWidget {
     this.activeServerIndex = 0,
     this.onServerSelected,
     this.onServerFailover,
+    this.onAllServersExhausted,
     required this.isFullscreen,
     required this.onTap,
     this.onFullscreenToggle,
@@ -1237,6 +1303,7 @@ class _PlayerViewportSlot extends StatelessWidget {
                     activeServerIndex: activeServerIndex,
                     onServerSelected: onServerSelected,
                     onServerFailover: onServerFailover,
+                    onAllServersExhausted: onAllServersExhausted,
                     isLocked: isLocked,
                     onLockChanged: onLockChanged,
                     onRefreshChannel: onRefreshChannel,

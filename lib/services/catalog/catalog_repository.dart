@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
+
 import 'package:flutter/foundation.dart' show debugPrint, mapEquals;
 
 import '../../models/announcement.dart';
@@ -397,10 +399,16 @@ class CatalogRepository {
 
   Future<List<SportEvent>> loadEvents() async {
     final localEvents = _store.getLocalEvents();
-    if (localEvents.isNotEmpty) return localEvents;
+    if (localEvents.isNotEmpty) {
+      debugPrint('EVENT_SOURCE: hive-cache-return count=${localEvents.length} ids=${localEvents.map((e) => e.id).join(',')}');
+      return localEvents;
+    }
 
+    debugPrint('EVENT_SOURCE: hive-cache-empty; forcing remote refresh');
     await refreshEventsDirectly(force: true);
-    return _store.getLocalEvents();
+    final refreshed = _store.getLocalEvents();
+    debugPrint('EVENT_SOURCE: post-refresh-hive-return count=${refreshed.length} ids=${refreshed.map((e) => e.id).join(',')}');
+    return refreshed;
   }
 
   /// Refreshes live events directly when [cooldown] has elapsed since the last
@@ -438,15 +446,62 @@ class CatalogRepository {
       forceRefresh: force,
     );
 
-    if (!res.succeeded) return false;
-
+    // RapidAPI football is an additive event source. If it is unavailable,
+    // the existing live-events feed continues to work unchanged.
+    debugPrint('EVENT_SOURCE: direct-feed succeeded=${res.succeeded} count=${res.events.length} ids=${res.events.map((e) => e.id).join(',')}');
+    final rapidApiEvents = await _fetchRapidApiFootballEvents();
+    debugPrint('EVENT_SOURCE: rapidapi-football count=${rapidApiEvents.length} ids=${rapidApiEvents.map((e) => e.id).join(',')}');
+    final mergedById = <String, SportEvent>{};
+    if (res.succeeded) {
+      for (final event in res.events) {
+        mergedById[event.id] = event;
+      }
+    }
+    for (final event in rapidApiEvents) {
+      mergedById.putIfAbsent(event.id, () => event);
+    }
+    final mergedEvents = mergedById.values.toList(growable: false);
+    debugPrint('EVENT_SOURCE: final-merged count=${mergedEvents.length} ids=${mergedEvents.map((e) => e.id).join(',')}');
     final existing = _store.getLocalEvents();
-    if (!force && !_eventsChanged(existing, res.events)) {
+
+    // A successful, clean empty response from the primary feed is authoritative.
+    // If the additive RapidAPI source also has no events, clear stale cached events.
+    // If the primary feed failed, preserve the cache instead.
+    if (mergedEvents.isEmpty) {
+      if (!res.succeeded || existing.isEmpty) return false;
+      await _store.saveLocalEvents(const <SportEvent>[]);
+      return true;
+    }
+    if (!force && !_eventsChanged(existing, mergedEvents)) {
       return false;
     }
 
-    await _store.saveLocalEvents(res.events);
+    await _store.saveLocalEvents(mergedEvents);
     return true;
+  }
+
+  Future<List<SportEvent>> _fetchRapidApiFootballEvents() async {
+    try {
+      final response = await Dio().get<Map<String, dynamic>>(
+        'https://goplay-backend-2027.vercel.app/api/football/matches',
+        options: Options(
+          responseType: ResponseType.json,
+          receiveTimeout: const Duration(seconds: 15),
+          sendTimeout: const Duration(seconds: 10),
+        ),
+      );
+      final payload = response.data;
+      if (payload == null || payload['ok'] != true || payload['events'] is! List) {
+        return const <SportEvent>[];
+      }
+      return (payload['events'] as List)
+          .whereType<Map>()
+          .map((row) => SportEvent.fromJson(Map<String, dynamic>.from(row)))
+          .toList(growable: false);
+    } catch (e) {
+      debugPrint('CatalogRepository: RapidAPI football feed unavailable: $e');
+      return const <SportEvent>[];
+    }
   }
 
   /// Refreshes live events directly from the configured public sports endpoint

@@ -146,8 +146,11 @@ class SupabaseService {
   Future<Channel?> getChannel(String id) async {
     final client = _client;
     if (client == null) return null;
-    final response =
-        await client.from('channels').select().eq('id', id).maybeSingle();
+    final response = await client
+        .from('channels')
+        .select('*, stream_servers(*)')
+        .eq('id', id)
+        .maybeSingle();
     if (response == null) return null;
     return Channel.fromJson(response);
   }
