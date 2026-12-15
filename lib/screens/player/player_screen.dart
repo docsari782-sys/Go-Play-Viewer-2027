@@ -421,6 +421,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   DateTime? _lastGoPlayRecoveryAt;
 
   Future<void> _reportAndRefreshGoPlayChannel(Channel failedChannel) async {
+    if (!ViewerRecoverySignal.isEnabled) return;
     final now = DateTime.now();
     if (_lastGoPlayRecoveryAt != null &&
         now.difference(_lastGoPlayRecoveryAt!) < const Duration(seconds: 15)) {
