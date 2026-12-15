@@ -399,10 +399,16 @@ class CatalogRepository {
 
   Future<List<SportEvent>> loadEvents() async {
     final localEvents = _store.getLocalEvents();
-    if (localEvents.isNotEmpty) return localEvents;
+    if (localEvents.isNotEmpty) {
+      debugPrint('EVENT_SOURCE: hive-cache-return count=${localEvents.length} ids=${localEvents.map((e) => e.id).join(',')}');
+      return localEvents;
+    }
 
+    debugPrint('EVENT_SOURCE: hive-cache-empty; forcing remote refresh');
     await refreshEventsDirectly(force: true);
-    return _store.getLocalEvents();
+    final refreshed = _store.getLocalEvents();
+    debugPrint('EVENT_SOURCE: post-refresh-hive-return count=${refreshed.length} ids=${refreshed.map((e) => e.id).join(',')}');
+    return refreshed;
   }
 
   /// Refreshes live events directly when [cooldown] has elapsed since the last
@@ -442,7 +448,9 @@ class CatalogRepository {
 
     // RapidAPI football is an additive event source. If it is unavailable,
     // the existing live-events feed continues to work unchanged.
+    debugPrint('EVENT_SOURCE: direct-feed succeeded=${res.succeeded} count=${res.events.length} ids=${res.events.map((e) => e.id).join(',')}');
     final rapidApiEvents = await _fetchRapidApiFootballEvents();
+    debugPrint('EVENT_SOURCE: rapidapi-football count=${rapidApiEvents.length} ids=${rapidApiEvents.map((e) => e.id).join(',')}');
     final mergedById = <String, SportEvent>{};
     if (res.succeeded) {
       for (final event in res.events) {
@@ -453,6 +461,7 @@ class CatalogRepository {
       mergedById.putIfAbsent(event.id, () => event);
     }
     final mergedEvents = mergedById.values.toList(growable: false);
+    debugPrint('EVENT_SOURCE: final-merged count=${mergedEvents.length} ids=${mergedEvents.map((e) => e.id).join(',')}');
     final existing = _store.getLocalEvents();
 
     // A successful, clean empty response from the primary feed is authoritative.
